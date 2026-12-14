@@ -138,7 +138,9 @@ body.auth-required .wrap{display:none}
 .radar:before,.radar:after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #39c7ff;animation:rp 2s infinite}.radar:after{animation-delay:1s}
 .radar i{position:absolute;inset:50px;border-radius:50%;background:#39c7ff;box-shadow:0 0 18px #39c7ff}
 @keyframes rp{from{transform:scale(.4);opacity:1}to{transform:scale(1.5);opacity:0}}
+.lb-list{text-align:left;max-height:50vh;overflow-y:auto;font-size:14px}.lb-r{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid #1f3b5c}.lb-r b{width:22px;color:#39c7ff}.lb-r span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lb-r em{font-style:normal;color:#a9bdd7;font-size:12px}
 .mute{background:none;border:0;color:#9bb5d4;font-size:13px;cursor:pointer;margin-top:12px}
+@media(max-width:640px){.wrap{padding:10px 8px}input,select{font-size:16px!important}.login-card{width:calc(100vw - 24px);max-width:420px}.suggestions{max-height:38vh}.lb-logo{font-size:34px}.timer{font-size:34px}}
 </style></head><body class="auth-required">
 <section class="login-screen" id="loginScreen" aria-label="MATCHUP giriş ekranı">
  <div class="login-card">
@@ -157,25 +159,26 @@ body.auth-required .wrap{display:none}
 <section class="login-screen" id="lobby" aria-label="MATCHUP lobi">
  <div class="login-card">
   <div id="pMenu">
-   <div class="lb-logo">MATCH<span>UP</span></div><p class="lb-sub" id="lbWho">Hazır mısın?</p>
+   <div class="lb-logo">MATCH<span>UP</span></div><p class="lb-sub" id="lbWho">Hazır mısın?</p><input id="nick" maxlength="16" placeholder="Oyuncu adın (isteğe bağlı)" style="width:100%;margin:0 0 12px;padding:11px;border-radius:10px;border:1px solid #31577f;background:#07172b;color:#eaf4ff;text-align:center">
    <button class="login-guest" id="lbOnline" type="button">⚡ Online Rakip Bul</button>
-   <button class="login-secondary" id="lbBot" type="button">🤖 Botla Oyna</button>
+   <button class="login-secondary" id="lbBot" type="button">🤖 Botla Oyna</button><button class="login-secondary" id="lbBoard" type="button">🏆 Liderlik Tablosu</button>
    <div class="lb-row"><span>Kulüp havuzu</span><select id="lobbyPool"><option value="">Karışık</option><option value="tr">Süper Lig</option><option value="pl">Premier League</option><option value="es">La Liga</option><option value="de">Bundesliga</option><option value="it">Serie A</option><option value="fr">Ligue 1</option></select></div>
-   <button class="mute" type="button">🔊 Müzik açık</button><button class="login-link" id="lbLogout" type="button">Çıkış yap</button>
+   <button class="mute" type="button">🔊 Ses açık</button><button class="login-link" id="lbLogout" type="button">Çıkış yap</button>
   </div>
   <div id="pSearch" style="display:none">
    <div class="lb-title">Rakip aranıyor...</div><div class="radar"><i></i></div>
    <p class="lb-sub" id="searchMsg">Bağlanılıyor...</p>
    <button class="login-secondary" id="lbCancel" type="button">İptal</button>
-   <button class="mute" type="button">🔊 Müzik açık</button>
+   <button class="mute" type="button">🔊 Ses açık</button>
   </div>
   <div id="pBot" style="display:none">
    <div class="lb-title">Bot seviyesini seç</div><p class="lb-sub">Rakibin ne kadar hızlı ve bilgili olsun?</p>
    <button class="login-secondary lvl" data-lvl="easy" type="button">🟢 Kolay<small>Yavaş cevaplar, sık hata yapar</small></button>
    <button class="login-secondary lvl" data-lvl="medium" type="button">🟡 Orta<small>Dengeli rakip</small></button>
    <button class="login-secondary lvl" data-lvl="hard" type="button">🔴 Zor<small>Hızlı ve çok bilir</small></button>
-   <button class="mute" type="button">🔊 Müzik açık</button><button class="login-link" id="lbBack" type="button">← Geri</button>
+   <button class="mute" type="button">🔊 Ses açık</button><button class="login-link" id="lbBack" type="button">← Geri</button>
   </div>
+  <div id="pBoard" style="display:none"><div class="lb-title">🏆 Liderlik Tablosu</div><p class="lb-sub">Sadece online maçlar puan kazandırır.</p><div id="boardList" class="lb-list"></div><button class="login-link" id="boardBack" type="button">← Geri</button></div>
  </div>
 </section>
 <div class="wrap">
@@ -382,7 +385,7 @@ window.MATCHUPGame={
   choosePair:()=>{choosePair();return {teams:[...current.teams],names:[...valid],difficulty:current.difficulty,hints:(current.hints||[]).slice(0,40)};},
   setRound:(teams,names,difficulty,number)=>{current={teams:[...teams],names:[...names],difficulty:difficulty||'Orta',hints:[]};valid=[...names];roundNo=number||0;resetHints();$('round').textContent='TUR '+(roundNo+1)+' · '+current.difficulty.toLocaleUpperCase('tr-TR');$('match').textContent=current.teams.join(' × ').toLocaleUpperCase('tr-TR');$('question').textContent='İki takımda da oynamış bir futbolcu yaz! İlk doğru cevap turu kazanır.';$('timer').textContent='30';$('result').style.display='none';$('next').disabled=true;resetInputs();},
   getValid:()=>[...valid], norm,
-  match:a=>{const q=norm(a);if(!q)return;const r=valid.find(n=>norm(n)===q);if(r)return r;
+  match:a=>{const AL={cr7:'cristiano ronaldo','cr 7':'cristiano ronaldo','neymar jr':'neymar','ronaldo nazario':'ronaldo','ronaldinho gaucho':'ronaldinho','r9':'ronaldo'};let q=norm(a);q=AL[q]||q;if(!q)return;const r=valid.find(n=>norm(n)===q);if(r)return r;
    const lev=(x,y)=>{const d=[...Array(y.length+1).keys()];for(let i=1;i<=x.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=y.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(x[i-1]===y[j-1]?0:1));p=t}}return d[y.length]};
    const parts=n=>norm(n).split(' ');const sur=valid.filter(n=>parts(n).includes(q));if(sur.length===1&&q.length>=4)return sur[0];
    const tol=q.length>=10?2:q.length>=5?1:0;if(!tol)return;
@@ -423,7 +426,7 @@ function clearTimers(){clearInterval(countTimer);clearTimeout(pollTimer);clearTi
 async function stopSearch(){searching=false;clearTimeout(pollTimer);if(matchChannel){await supabase.removeChannel(matchChannel);matchChannel=null;}if(currentUser){try{await supabase.rpc('leave_matchmaking');}catch(e){}}}
 function resetMatchUI(){clearTimers();game.clearLocalClock();roundResolved=false;roundNumber=0;scores={me:0,opponent:0};game.setScores(0,0);el('i1').value='';el('i1').disabled=true;el('b1').disabled=true;el('f1').textContent='Henüz cevap yok.';el('i2').disabled=true;el('b2').disabled=true;el('myPlayerLabel').textContent='Sen';el('opponentLabel').textContent='Rakip';}
 function setScoreUI(){game.setScores(mySide===1?scores.me:scores.opponent,mySide===1?scores.opponent:scores.me);}
-function prepareRound(round){clearInterval(roundTimer);clearInterval(countTimer);roundResolved=false;roundNumber=round.number;game.setRound(round.teams,round.names,round.difficulty,round.number-1,round.hints);el('i1').disabled=true;el('b1').disabled=true;el('f1').textContent='Henüz cevap yok.';el('i1').value='';el('timer').textContent='3';let n=3;status('Yeni tur hazırlanıyor...');const count=countTimer=setInterval(()=>{n--;el('timer').textContent=String(Math.max(1,n));if(n<=0){clearInterval(count);el('timer').textContent='30';el('i1').disabled=false;el('b1').disabled=false;el('i1').focus();status('BAŞLA! İlk doğru cevabı bul.');let left=30;roundTimer=setInterval(()=>{left--;el('timer').textContent=String(Math.max(0,left));if(left<=0)clearInterval(roundTimer);if(left<=0&&!roundResolved){if(mode==='online'&&isHost)broadcast('round_result',{winner:null,reason:'Süre doldu'});else if(mode==='bot')resolveRound(null,'Süre doldu');}},1000);}},1000);}
+function prepareRound(round){clearInterval(roundTimer);clearInterval(countTimer);roundResolved=false;roundNumber=round.number;game.setRound(round.teams,round.names,round.difficulty,round.number-1,round.hints);el('i1').disabled=true;el('b1').disabled=true;el('f1').textContent='Henüz cevap yok.';el('i1').value='';el('timer').textContent='3';let n=3;status('Yeni tur hazırlanıyor...');const count=countTimer=setInterval(()=>{n--;sfx(n>0?'tick':'go');el('timer').textContent=String(Math.max(1,n));if(n<=0){clearInterval(count);el('timer').textContent='30';el('i1').disabled=false;el('b1').disabled=false;el('i1').focus();status('BAŞLA! İlk doğru cevabı bul.');let left=30;roundTimer=setInterval(()=>{left--;el('timer').textContent=String(Math.max(0,left));if(left<=0)clearInterval(roundTimer);if(left<=0&&!roundResolved){if(mode==='online'&&isHost)broadcast('round_result',{winner:null,reason:'Süre doldu'});else if(mode==='bot')resolveRound(null,'Süre doldu');}},1000);}},1000);}
 function broadcast(event,payload){if(matchChannel)matchChannel.send({type:'broadcast',event,payload});}
 function resolveRound(winnerId,reason,answer=''){
  if(roundResolved)return;roundResolved=true;clearTimeout(botTimer);clearInterval(roundTimer);el('i1').disabled=true;el('b1').disabled=true;
@@ -436,7 +439,7 @@ function resolveRound(winnerId,reason,answer=''){
  if(mode==='bot'){nextRoundTimer=setTimeout(()=>startBotRound(),2600);}
  else if(mode==='online'&&isHost){nextRoundTimer=setTimeout(()=>sendOnlineRound(),2600);}
 }
-function handleSubmit(){if(!['bot','online'].includes(mode)||roundResolved)return true;const answer=el('i1').value.trim();if(!answer)return true;const found=game.match(answer);el('f1').textContent=answer+' — '+(found?'Doğru!':'Yanlış!');if(!found&&(++wrongCount)<2){el('f1').textContent=answer+' — Yanlış! Bir hakkın kaldı.';el('i1').value='';el('i1').focus();return true;}el('i1').disabled=true;el('b1').disabled=true;
+function handleSubmit(){if(!['bot','online'].includes(mode)||roundResolved)return true;const answer=el('i1').value.trim();if(!answer)return true;const found=game.match(answer);sfx(found?'ok':'bad');el('f1').textContent=answer+' — '+(found?'Doğru!':'Yanlış!');if(!found&&(++wrongCount)<2){el('f1').textContent=answer+' — Yanlış! Bir hakkın kaldı.';el('i1').value='';el('i1').focus();return true;}el('i1').disabled=true;el('b1').disabled=true;
  if(mode==='bot'){if(found)resolveRound(currentUser.id,'Sen',found);else resolveRound('BOT','Yanlış cevap');}
  else {const winner=found?currentUser.id:opponentId;broadcast('round_result',{winner,reason:found?'Rakip doğru cevabı buldu':'Rakip yanlış cevap verdi',answer:found?answer:''});resolveRound(winner,found?'Sen':'Yanlış cevap',found?answer:'');}
  return true;}
@@ -468,7 +471,7 @@ el('onlineFind').addEventListener('click',startSearch);
 el('reset').addEventListener('click',()=>{if(mode==='online')broadcast('player_left',{});stopSearch();mode='idle';resetMatchUI();status('Skor sıfırlandı. Online rakip ara veya botla oyna.');});
 // ---- MATCHUP v2 eklentileri ----
 const BOT={easy:[.50,11000,12000],medium:[.62,8000,11000],hard:[.78,5500,8500]};
-let wrongCount=0,hintAt=0,curHints=[],hintDone=false,lastPing=0,lastMode='bot';
+let reportedId=null,wrongCount=0,hintAt=0,curHints=[],hintDone=false,lastPing=0,lastMode='bot';
 const _sr=game.setRound;
 game.setRound=(t,n,d,num,h)=>{wrongCount=0;hintDone=false;curHints=h||[];hintAt=Date.now()+18000;el('myHint').style.display='none';return _sr(t,n,d,num)};
 setInterval(()=>{const b=el('h1'),s=el('hs1');if(!b||!s)return;if(!['bot','online'].includes(mode)||roundResolved||!hintAt||hintDone||!curHints.length){if(['bot','online'].includes(mode)){b.disabled=true;}return;}const w=Math.ceil((hintAt-Date.now())/1000);if(w>0){b.disabled=true;s.textContent='İpucu '+w+' sn sonra açılır.';}else{b.disabled=false;s.textContent='İpucu alabilirsin.';}},500);
@@ -477,19 +480,22 @@ setInterval(()=>{if(mode!=='online'||!matchChannel)return;broadcast('ping',{});i
 addEventListener('pagehide',()=>{if(mode==='online')broadcast('player_left',{});});
 const SK='matchup_stats';
 const st=()=>{try{return Object.assign({w:0,l:0,s:0,b:0},JSON.parse(localStorage.getItem(SK)||'{}'));}catch(e){return {w:0,l:0,s:0,b:0};}};
-const paintStats=()=>{const x=st();el('statsLine').textContent='🏆 '+x.w+' galibiyet · '+x.l+' mağlubiyet · seri '+x.s+' (en iyi '+x.b+')';};
+const paintStats=()=>{const x=st();el('statsLine').textContent=(nickName()?nickName()+' · ':'')+'🏆 '+x.w+' galibiyet · '+x.l+' mağlubiyet · seri '+x.s+' (en iyi '+x.b+')';};
 const rec=win=>{const x=st();if(win){x.w++;x.s++;x.b=Math.max(x.b,x.s);}else{x.l++;x.s=0;}try{localStorage.setItem(SK,JSON.stringify(x));}catch(e){}paintStats();};
 paintStats();
 const _res=game.setResult;
-game.setResult=(m,t)=>{const won=m.startsWith('MAÇ SENİN'),lost=m.startsWith('Maçı rakibin');if(won)rec(true);if(lost)rec(false);if(won||lost)el('rematch').style.display='';return _res(m,t);};
+game.setResult=(m,t)=>{const won=m.startsWith('MAÇ SENİN'),lost=m.startsWith('Maçı rakibin');if(won){rec(true);sfx('win');}if(lost){rec(false);sfx('lose');}if(won||lost){const mid=matchId;if(mid&&lastMode==='online'&&mode!=='bot'&&reportedId!==mid){reportedId=mid;supabase.rpc('report_match_result',{p_match_id:mid,p_i_won:won}).then(r=>{if(r.error)console.warn(r.error.message);});}}if(won||lost)el('rematch').style.display='';return _res(m,t);};
 el('onlineFind').addEventListener('click',()=>{lastMode='online';el('rematch').style.display='none';});
 el('start').addEventListener('click',()=>{lastMode='bot';el('rematch').style.display='none';});
 el('reset').addEventListener('click',()=>{el('rematch').style.display='none';});
 el('rematch').addEventListener('click',()=>{el('rematch').style.display='none';if(lastMode==='online'){window.__goSearch();}else el('start').click();});
 // ---- MATCHUP lobi ve müzik ----
 const B=document.body,$$=id=>document.getElementById(id);
-function showPanel(n){['pMenu','pSearch','pBot'].forEach(x=>$$(x).style.display=x===n?'':'none');musicStart();}
+function nickName(){try{return localStorage.getItem('matchup_nick')||'';}catch(e){return '';}}
+function showPanel(n){const w=$$('lbWho');if(w)w.textContent=nickName()?'Hoş geldin, '+nickName()+'!':'Hazır mısın?';['pMenu','pSearch','pBot','pBoard'].forEach(x=>$$(x).style.display=x===n?'':'none');musicStart();}
 window.__showPanel=showPanel;
+$$('nick').value=nickName();$$('nick').addEventListener('input',e=>{try{localStorage.setItem('matchup_nick',e.target.value.trim());}catch(x){}paintStats();});
+function sfx(k){if(!musicOn)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();const S={tick:[[660,.08]],go:[[880,.25]],ok:[[660,.09],[880,.16]],bad:[[220,.28]],win:[[523,.12],[659,.12],[784,.12],[1047,.35]],lose:[[392,.2],[330,.2],[262,.4]]}[k]||[];let s=ac.currentTime;S.forEach(([f,d])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=(k==='bad'||k==='lose')?'sawtooth':'sine';o.frequency.value=f;g.gain.setValueAtTime(.001,s);g.gain.exponentialRampToValueAtTime(.18,s+.01);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(ac.destination);o.start(s);o.stop(s+d+.02);s+=d*.9;});}catch(e){}}
 let ac=null,master=null,mTimer=null,musicOn=true,entering=false;
 function musicStart(){if(!musicOn||mTimer)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();master=ac.createGain();master.gain.value=.14;master.connect(ac.destination);
  const nb=ac.createBuffer(1,Math.floor(ac.sampleRate*.2),ac.sampleRate),d=nb.getChannelData(0);for(let k=0;k<d.length;k++)d[k]=Math.random()*2-1;
@@ -513,12 +519,17 @@ $$('lbBot').addEventListener('click',()=>showPanel('pBot'));
 $$('lbBack').addEventListener('click',()=>showPanel('pMenu'));
 $$('lbLogout').addEventListener('click',()=>el('emailLogout').click());
 $$('lbCancel').addEventListener('click',()=>{musicStop();el('reset').click();showPanel('pMenu');});
-document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{musicOn=!musicOn;document.querySelectorAll('.mute').forEach(x=>x.textContent=musicOn?'🔊 Müzik açık':'🔇 Müzik kapalı');if(musicOn)musicStart();else musicStop();}));
+document.querySelectorAll('.mute').forEach(b=>b.addEventListener('click',()=>{musicOn=!musicOn;document.querySelectorAll('.mute').forEach(x=>x.textContent=musicOn?'🔊 Ses açık':'🔇 Ses kapalı');if(musicOn)musicStart();else musicStop();}));
 document.querySelectorAll('.lvl').forEach(b=>b.addEventListener('click',()=>{el('reset').click();syncPool();el('botLevel').value=b.dataset.lvl;B.classList.remove('in-lobby');el('start').click();}));
 $$('toMenu').addEventListener('click',()=>{musicStop();el('reset').click();el('rematch').style.display='none';B.classList.add('in-lobby');showPanel('pMenu');});
 setInterval(()=>{if(!B.classList.contains('in-lobby')){if(mTimer&&!entering)musicStop();return;}if($$('pSearch').style.display==='none')return;
  if(!entering)$$('searchMsg').textContent=el('matchmakingStatus').textContent;
  if(!entering&&(mode==='online'||mode==='bot')){entering=true;$$('searchMsg').textContent=mode==='online'?'Rakip bulundu! Maç başlıyor...':'Rakip bulunamadı, bot ile başlıyorsun...';musicStop();setTimeout(()=>{B.classList.remove('in-lobby');entering=false;},1400);}},400);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+async function loadBoard(){const box=$$('boardList');box.textContent='Yükleniyor...';try{const {data,error}=await supabase.from('profiles').select('display_name,username,wins,losses,rating_points').or('wins.gt.0,losses.gt.0').order('rating_points',{ascending:false}).limit(20);if(error)throw error;if(!data.length){box.textContent='Henüz sıralamaya giren oyuncu yok. İlk online maçı kazanan sen ol!';return;}box.innerHTML=data.map((r,i)=>'<div class="lb-r"><b>'+(i+1)+'</b><span>'+esc(r.username||r.display_name||'Oyuncu')+'</span><em>'+(r.rating_points||0)+' puan · '+(r.wins||0)+'G '+(r.losses||0)+'M</em></div>').join('');}catch(e){box.textContent='Sıralama yüklenemedi.';}}
+$$('lbBoard').addEventListener('click',()=>{showPanel('pBoard');loadBoard();});
+$$('boardBack').addEventListener('click',()=>showPanel('pMenu'));
+$$('nick').addEventListener('change',e=>{const v=e.target.value.trim();if(v&&currentUser)supabase.from('profiles').update({display_name:v}).eq('id',currentUser.id).then(()=>{});});
 refreshSession();
 </script>
 
