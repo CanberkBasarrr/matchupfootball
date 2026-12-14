@@ -422,7 +422,7 @@ el('emailLogin').addEventListener('click',async()=>{const email=el('authEmail').
 el('emailSignup').addEventListener('click',async()=>{const email=el('authEmail').value.trim(),password=el('authPassword').value;if(!email||!password)return say('E-posta ve şifreni gir.');if(password.length<8)return say('Şifren en az 8 karakter olmalı.');say('Hesap oluşturuluyor...');const {data,error}=await supabase.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+window.location.pathname}});if(error)return say(error.message);if(data.session){enterGame(data.user);say('Hesabın oluşturuldu!');}else say('Kayıt isteği tamamlandı. E-postana gelen doğrulama bağlantısını kontrol et.');});
 el('emailLogout').addEventListener('click',async()=>{await stopSearch();const {error}=await supabase.auth.signOut();if(error)return alert('Çıkış yapılamadı: '+error.message);currentUser=null;returnToLogin();});
 supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user)enterGame(session.user);else returnToLogin();});
-function clearTimers(){clearInterval(countTimer);clearTimeout(pollTimer);clearTimeout(botTimer);clearInterval(roundTimer);clearTimeout(nextRoundTimer);}
+function clearTimers(){clearInterval(hsTimer);clearInterval(countTimer);clearTimeout(pollTimer);clearTimeout(botTimer);clearInterval(roundTimer);clearTimeout(nextRoundTimer);}
 async function stopSearch(){searching=false;clearTimeout(pollTimer);if(matchChannel){await supabase.removeChannel(matchChannel);matchChannel=null;}if(currentUser){try{await supabase.rpc('leave_matchmaking');}catch(e){}}}
 function resetMatchUI(){clearTimers();game.clearLocalClock();roundResolved=false;roundNumber=0;scores={me:0,opponent:0};game.setScores(0,0);el('i1').value='';el('i1').disabled=true;el('b1').disabled=true;el('f1').textContent='Henüz cevap yok.';el('i2').disabled=true;el('b2').disabled=true;el('myPlayerLabel').textContent='Sen';el('opponentLabel').textContent='Rakip';}
 function setScoreUI(){game.setScores(mySide===1?scores.me:scores.opponent,mySide===1?scores.opponent:scores.me);}
@@ -454,24 +454,24 @@ async function pollMatchmaking(){if(!searching)return;const {data,error}=await s
  if(elapsed>=15000){const {data:again}=await supabase.rpc('join_matchmaking');const found=Array.isArray(again)?again[0]:again;if(found?.match_id&&found.match_status==='active'){searching=false;matchId=found.match_id;opponentId=found.opponent_id;await connectMatch();return;}await supabase.rpc('leave_matchmaking');searching=false;status('Şu an çevrim içi rakip yok. Orta seviye botla eşleşiyorsun...');setTimeout(startBotMatch,900);return;}
  status('Rakip aranıyor... '+Math.ceil((15000-elapsed)/1000)+' saniye kaldı.');pollTimer=setTimeout(pollMatchmaking,1800);
 }
-async function connectMatch(){mode='online';const {data:session}=await supabase.auth.getSession();currentUser=session.session.user;
+async function connectMatch(){mode='online';window.__matchRoundStarted=false;clearInterval(hsTimer);const {data:session}=await supabase.auth.getSession();currentUser=session.session.user;
  let match=null,error=null;for(let t=0;t<3&&!match;t++){const r=await supabase.from('matches').select('player1_id,player2_id').eq('id',matchId).single();match=r.data;error=r.error;if(!match)await new Promise(z=>setTimeout(z,800));}
  if(!match){status('Maç bilgisi okunamadı ('+(error&&error.message)+'). Bot ile devam ediliyorsun.');mode='bot';startBotRound();return;}
  isHost=match.player1_id===currentUser.id;mySide=isHost?1:2;opponentId=isHost?match.player2_id:match.player1_id;
  el('myPlayerLabel').textContent=nickName()||'Sen';el('opponentLabel').textContent='Çevrim İçi Rakip';supabase.from('profiles').select('display_name').eq('id',opponentId).maybeSingle().then(r=>{const n=r&&r.data&&r.data.display_name;if(n)el('opponentLabel').textContent=n;});status('Rakip bulundu! Bağlantı kuruluyor...');
  matchChannel=supabase.channel('match-'+matchId,{config:{broadcast:{self:false}}});
  matchChannel.on('broadcast',{event:'ready'},()=>{if(isHost&&!window.__matchRoundStarted)sendOnlineRound();});
- matchChannel.on('broadcast',{event:'round'},({payload})=>{if(!isHost){prepareRound(payload);}});
+ matchChannel.on('broadcast',{event:'round'},({payload})=>{if(!isHost){window.__matchRoundStarted=true;prepareRound(payload);}});matchChannel.on('broadcast',{event:'host_here'},()=>{if(!isHost&&!window.__matchRoundStarted)broadcast('ready',{user:currentUser.id});});
  matchChannel.on('broadcast',{event:'round_result'},({payload})=>{if(!isHost){resolveRound(payload.winner,payload.reason,payload.answer||'');}});
  matchChannel.on('broadcast',{event:'ping'},()=>{lastPing=Date.now();});matchChannel.on('broadcast',{event:'player_left'},()=>{status('Rakibin maçtan ayrıldı. Orta seviye botla devam edebilirsin.');mode='bot';startBotRound();});
- matchChannel.subscribe(async state=>{if(state==='SUBSCRIBED'){lastPing=Date.now();status('Rakip bağlantısı tamamlandı. Maç başlıyor...');broadcast('ready',{user:currentUser.id});if(!isHost) setTimeout(()=>broadcast('ready',{user:currentUser.id}),700);}});
+ matchChannel.subscribe(async state=>{if(state==='SUBSCRIBED'){lastPing=Date.now();status('Rakip bağlantısı tamamlandı. Maç başlıyor...');clearInterval(hsTimer);let tries=0;hsTimer=setInterval(()=>{if(mode!=='online'||window.__matchRoundStarted||++tries>45){clearInterval(hsTimer);return;}broadcast(isHost?'host_here':'ready',{user:currentUser.id});},800);}});
 }
 function sendOnlineRound(){if(!isHost||mode!=='online')return;window.__matchRoundStarted=true;const pair=game.choosePair();roundNumber++;const round={number:roundNumber,...pair};broadcast('round',round);prepareRound(round);}
 el('onlineFind').addEventListener('click',startSearch);
 el('reset').addEventListener('click',()=>{if(mode==='online')broadcast('player_left',{});stopSearch();mode='idle';resetMatchUI();status('Skor sıfırlandı. Online rakip ara veya botla oyna.');});
 // ---- MATCHUP v2 eklentileri ----
 const BOT={easy:[.50,11000,12000],medium:[.62,8000,11000],hard:[.78,5500,8500]};
-let reportedId=null,wrongCount=0,hintAt=0,curHints=[],hintDone=false,lastPing=0,lastMode='bot';
+let hsTimer=null,reportedId=null,wrongCount=0,hintAt=0,curHints=[],hintDone=false,lastPing=0,lastMode='bot';
 const _sr=game.setRound;
 game.setRound=(t,n,d,num,h)=>{wrongCount=0;hintDone=false;curHints=h||[];hintAt=Date.now()+18000;el('myHint').style.display='none';return _sr(t,n,d,num)};
 setInterval(()=>{const b=el('h1'),s=el('hs1');if(!b||!s)return;if(!['bot','online'].includes(mode)||roundResolved||!hintAt||hintDone||!curHints.length){if(['bot','online'].includes(mode)){b.disabled=true;}return;}const w=Math.ceil((hintAt-Date.now())/1000);if(w>0){b.disabled=true;s.textContent='İpucu '+w+' sn sonra açılır.';}else{b.disabled=false;s.textContent='İpucu alabilirsin.';}},500);
