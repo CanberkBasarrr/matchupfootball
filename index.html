@@ -159,7 +159,7 @@ body.auth-required .wrap{display:none}
 <section class="login-screen" id="lobby" aria-label="MATCHUP lobi">
  <div class="login-card">
   <div id="pMenu">
-   <div class="lb-logo">MATCH<span>UP</span></div><p class="lb-sub" id="lbWho">Hazır mısın?</p><input id="nick" maxlength="16" placeholder="Oyuncu adın (isteğe bağlı)" style="width:100%;margin:0 0 12px;padding:11px;border-radius:10px;border:1px solid #31577f;background:#07172b;color:#eaf4ff;text-align:center">
+   <div class="lb-logo">MATCH<span>UP</span></div><p class="lb-sub" id="lbWho">Hazır mısın?</p><input id="nick" maxlength="16" autocomplete="off" placeholder="Oyuncu adın (isteğe bağlı)" style="position:relative;z-index:5;width:100%;margin:0 0 12px;padding:11px;border-radius:10px;border:1px solid #31577f;background:#07172b;color:#eaf4ff;text-align:center">
    <button class="login-guest" id="lbOnline" type="button">⚡ Online Rakip Bul</button>
    <button class="login-secondary" id="lbBot" type="button">🤖 Botla Oyna</button><button class="login-secondary" id="lbBoard" type="button">🏆 Liderlik Tablosu</button>
    <div class="lb-row"><span>Kulüp havuzu</span><select id="lobbyPool"><option value="">Karışık</option><option value="tr">Süper Lig</option><option value="pl">Premier League</option><option value="es">La Liga</option><option value="de">Bundesliga</option><option value="it">Serie A</option><option value="fr">Ligue 1</option></select></div>
@@ -455,10 +455,10 @@ async function pollMatchmaking(){if(!searching)return;const {data,error}=await s
  status('Rakip aranıyor... '+Math.ceil((15000-elapsed)/1000)+' saniye kaldı.');pollTimer=setTimeout(pollMatchmaking,1800);
 }
 async function connectMatch(){mode='online';const {data:session}=await supabase.auth.getSession();currentUser=session.session.user;
- const {data:match,error}=await supabase.from('matches').select('player1_id,player2_id').eq('id',matchId).single();
- if(error){status('Maç bulundu ancak maç bilgisi okunamadı: '+error.message);return;}
+ let match=null,error=null;for(let t=0;t<3&&!match;t++){const r=await supabase.from('matches').select('player1_id,player2_id').eq('id',matchId).single();match=r.data;error=r.error;if(!match)await new Promise(z=>setTimeout(z,800));}
+ if(!match){status('Maç bilgisi okunamadı ('+(error&&error.message)+'). Bot ile devam ediliyorsun.');mode='bot';startBotRound();return;}
  isHost=match.player1_id===currentUser.id;mySide=isHost?1:2;opponentId=isHost?match.player2_id:match.player1_id;
- el('myPlayerLabel').textContent='Sen';el('opponentLabel').textContent='Çevrim İçi Rakip';status('Rakip bulundu! Bağlantı kuruluyor...');
+ el('myPlayerLabel').textContent=nickName()||'Sen';el('opponentLabel').textContent='Çevrim İçi Rakip';supabase.from('profiles').select('display_name').eq('id',opponentId).maybeSingle().then(r=>{const n=r&&r.data&&r.data.display_name;if(n)el('opponentLabel').textContent=n;});status('Rakip bulundu! Bağlantı kuruluyor...');
  matchChannel=supabase.channel('match-'+matchId,{config:{broadcast:{self:false}}});
  matchChannel.on('broadcast',{event:'ready'},()=>{if(isHost&&!window.__matchRoundStarted)sendOnlineRound();});
  matchChannel.on('broadcast',{event:'round'},({payload})=>{if(!isHost){prepareRound(payload);}});
@@ -530,6 +530,9 @@ async function loadBoard(){const box=$$('boardList');box.textContent='Yükleniyo
 $$('lbBoard').addEventListener('click',()=>{showPanel('pBoard');loadBoard();});
 $$('boardBack').addEventListener('click',()=>showPanel('pMenu'));
 $$('nick').addEventListener('change',e=>{const v=e.target.value.trim();if(v&&currentUser)supabase.from('profiles').update({display_name:v}).eq('id',currentUser.id).then(()=>{});});
+(()=>{const me=el('myPlayerLabel');me.style.cursor='pointer';me.title='Adını değiştirmek için tıkla';
+ me.addEventListener('click',()=>{const n=prompt('Oyuncu adın (en fazla 16 karakter):',nickName());if(n===null)return;const v=n.trim().slice(0,16);try{localStorage.setItem('matchup_nick',v);}catch(e){}$$('nick').value=v;paintStats();me.textContent=v||'Sen';if(v&&currentUser)supabase.from('profiles').update({display_name:v}).eq('id',currentUser.id).then(()=>{});});
+ setInterval(()=>{const w=nickName()||'Sen';if(me.textContent!==w&&!B.classList.contains('in-lobby'))me.textContent=w;},1000);})();
 refreshSession();
 </script>
 
